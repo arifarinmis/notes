@@ -28,6 +28,7 @@ let userVault = null;
 let selectedItemSection = '';
 let openStyleForListId = null; // Tracks which specific list has its inline style panel open
 let openExpiryItemId = null; // Tracks which checked item has its hourglass countdown info open
+let editingItemId = null; // Tracks which item is currently being edited inline
 let duplicateWarningText = '';
 let duplicateHighlightItemId = null;
 let duplicateTimer = null;
@@ -59,6 +60,7 @@ function isIosDevice() {
 // Admin State
 const ADMIN_AUTH_KEY = 'tyn_admin_authenticated_v1';
 const ADMIN_PASS_KEY = 'tyn_admin_password_v1';
+const DEFAULT_ADMIN_PASS_HASH = 'a24ad11b3cf67b622388ada3ce96c3002a69db614b23ddf0b9e09b8491745fb1';
 let adminAccounts = [];
 let adminSearchQuery = '';
 let adminFilterStatus = 'all'; // 'all' | 'active' | 'passive' | 'used'
@@ -66,8 +68,23 @@ let adminPage = 1;
 const ADMIN_PAGE_SIZE = 50;
 let showCloudModal = false;
 
-function getAdminPassword() {
-  return localStorage.getItem(ADMIN_PASS_KEY) || 'tyn2026';
+async function hashAdminInput(text) {
+  const data = new TextEncoder().encode(text + '_tyn_admin_salt_2026');
+  const hashBuf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function verifyAdminPassword(input) {
+  const customPass = localStorage.getItem(ADMIN_PASS_KEY);
+  if (customPass) {
+    return input === customPass;
+  }
+  try {
+    const hashed = await hashAdminInput(input);
+    return hashed === DEFAULT_ADMIN_PASS_HASH;
+  } catch (_) {
+    return false;
+  }
 }
 
 function isAdminLoggedIn() {
@@ -223,12 +240,8 @@ function renderUserApp() {
   const scoped = getScopedListStyleVars(activeList);
 
   const totalItems = getTotalItemCount(userVault);
-  const catFilter = userVault.activeCategoryFilter || 'ALL';
   const listCategories = getDefaultListCategories();
-
-  const visibleLists = catFilter === 'ALL'
-    ? userVault.lists
-    : userVault.lists.filter(l => l.category === catFilter);
+  const visibleLists = userVault.lists;
 
   const itemSections = getDefaultItemSections(activeList);
   if (!selectedItemSection) {
@@ -254,19 +267,8 @@ function renderUserApp() {
 
   appRoot.innerHTML = `
     <main class="note-shell">
-      <!-- Top Minimal Navigation: List Categories & Multiple Lists (Always clean neutral shell) -->
+      <!-- Top Minimal Navigation: Multiple Lists (Always clean neutral shell) -->
       <header class="top-nav">
-        <div class="category-bar">
-          <button class="cat-chip ${catFilter === 'ALL' ? 'active' : ''}" data-cat-filter="ALL">
-            ${escapeHtml(t('allLists'))}
-          </button>
-          ${listCategories.map(cat => `
-            <button class="cat-chip ${catFilter === cat ? 'active' : ''}" data-cat-filter="${escapeHtml(cat)}">
-              ${escapeHtml(cat)}
-            </button>
-          `).join('')}
-        </div>
-
         <div class="lists-row">
           <div class="list-tabs">
             ${visibleLists.map(list => {
@@ -333,7 +335,7 @@ function renderUserApp() {
                 ${totalItems >= MAX_ITEMS_PER_USER ? 'disabled' : ''}
                 maxlength="120"
               />
-              <button type="submit" class="add-submit-btn" ${totalItems >= MAX_ITEMS_PER_USER ? 'disabled' : ''}>+</button>
+              <button type="submit" class="add-submit-btn" ${totalItems >= MAX_ITEMS_PER_USER ? 'disabled' : ''}>${escapeHtml(t('addAction'))}</button>
             </div>
 
             ${duplicateWarningText ? `
@@ -365,23 +367,48 @@ function renderUserApp() {
                     <button type="button" class="check-box" data-toggle-id="${escapeHtml(item.id)}">
                       <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </button>
-                    <span class="item-label" data-toggle-id="${escapeHtml(item.id)}">${escapeHtml(item.text)}</span>
-                    ${item.checked && item.checkedAt ? `
-                      <button
-                        type="button"
-                        class="hourglass-btn ${openExpiryItemId === item.id ? 'active' : ''}"
-                        data-hourglass-id="${escapeHtml(item.id)}"
-                        title="${escapeHtml(t('autoDeleteInfo'))}"
-                      >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M5 22h14"></path>
-                          <path d="M5 2h14"></path>
-                          <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path>
-                          <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path>
+                    ${editingItemId === item.id ? `
+                      <form class="item-edit-form" id="editItemForm" data-editing-id="${escapeHtml(item.id)}" autocomplete="off">
+                        <input
+                          type="text"
+                          id="editItemInput"
+                          class="item-edit-input"
+                          value="${escapeHtml(item.text)}"
+                          maxlength="120"
+                          required
+                        />
+                        <button type="submit" class="item-edit-save-btn" title="${escapeHtml(t('save'))}" aria-label="${escapeHtml(t('save'))}">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                          </svg>
+                        </button>
+                        <button type="button" class="item-edit-cancel-btn" id="btnCancelEditItem" title="${escapeHtml(t('cancel'))}" aria-label="${escapeHtml(t('cancel'))}">&times;</button>
+                      </form>
+                    ` : `
+                      <span class="item-label" data-toggle-id="${escapeHtml(item.id)}">${escapeHtml(item.text)}</span>
+                      ${item.checked && item.checkedAt ? `
+                        <button
+                          type="button"
+                          class="hourglass-btn ${openExpiryItemId === item.id ? 'active' : ''}"
+                          data-hourglass-id="${escapeHtml(item.id)}"
+                          title="${escapeHtml(t('autoDeleteInfo'))}"
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 22h14"></path>
+                            <path d="M5 2h14"></path>
+                            <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path>
+                            <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path>
+                          </svg>
+                        </button>
+                      ` : ''}
+                      <button type="button" class="item-edit-btn" data-edit-id="${escapeHtml(item.id)}" title="${escapeHtml(t('editAction'))}" aria-label="${escapeHtml(t('editAction'))}">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 20h9"></path>
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                         </svg>
                       </button>
-                    ` : ''}
-                    <button type="button" class="item-del-btn" data-delete-id="${escapeHtml(item.id)}">&times;</button>
+                      <button type="button" class="item-del-btn" data-delete-id="${escapeHtml(item.id)}">&times;</button>
+                    `}
                   </div>
                   ${item.checked && item.checkedAt && openExpiryItemId === item.id ? `
                     <div class="expiry-info-box">
@@ -633,29 +660,13 @@ function renderNewListModal(listCategories) {
 }
 
 function bindUserEvents(activeList) {
-  // Filter by List Category
-  document.querySelectorAll('[data-cat-filter]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const cat = btn.getAttribute('data-cat-filter');
-      userVault.activeCategoryFilter = cat;
-      if (cat !== 'ALL') {
-        const matching = userVault.lists.filter(l => l.category === cat);
-        if (matching.length > 0 && !matching.some(l => l.id === userVault.activeListId)) {
-          userVault.activeListId = matching[0].id;
-        }
-      }
-      openStyleForListId = null;
-      await saveUserVault(currentToken, userVault);
-      renderUserApp();
-    });
-  });
-
   // Switch active list (Each list renders with its own independent themeId & fontId)
   document.querySelectorAll('[data-list-id]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const targetId = btn.getAttribute('data-list-id');
       userVault.activeListId = targetId;
       openStyleForListId = null;
+      editingItemId = null;
       await saveUserVault(currentToken, userVault);
       renderUserApp();
     });
@@ -822,6 +833,82 @@ function bindUserEvents(activeList) {
     });
   });
 
+  // Start inline editing for an item
+  document.querySelectorAll('[data-edit-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      editingItemId = btn.getAttribute('data-edit-id');
+      renderUserApp();
+      const input = document.getElementById('editItemInput');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    });
+  });
+
+  // Handle inline edit save / cancel
+  const editItemForm = document.getElementById('editItemForm');
+  if (editItemForm && activeList) {
+    editItemForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const itemId = editItemForm.getAttribute('data-editing-id');
+      const input = document.getElementById('editItemInput');
+      const newText = (input?.value || '').trim();
+      const item = activeList.items.find(i => i.id === itemId);
+
+      if (!item || !newText) {
+        editingItemId = null;
+        renderUserApp();
+        return;
+      }
+
+      // Prevent renaming an active (unchecked) item to another active item's name
+      if (!item.checked) {
+        const normalized = newText.toLocaleLowerCase();
+        const duplicate = activeList.items.find(
+          i => i.id !== item.id && !i.checked && i.text.trim().toLocaleLowerCase() === normalized
+        );
+        if (duplicate) {
+          duplicateWarningText = t('duplicateItemWarning');
+          duplicateHighlightItemId = duplicate.id;
+          if (duplicateTimer) clearTimeout(duplicateTimer);
+          renderUserApp();
+          const restoredInput = document.getElementById('editItemInput');
+          if (restoredInput) {
+            restoredInput.value = newText;
+            restoredInput.focus();
+            restoredInput.select();
+          }
+          duplicateTimer = setTimeout(() => {
+            duplicateWarningText = '';
+            duplicateHighlightItemId = null;
+            renderUserApp();
+          }, 2500);
+          return;
+        }
+      }
+
+      item.text = newText;
+      editingItemId = null;
+      duplicateWarningText = '';
+      duplicateHighlightItemId = null;
+      await saveUserVault(currentToken, userVault);
+      renderUserApp();
+    });
+
+    document.getElementById('btnCancelEditItem')?.addEventListener('click', () => {
+      editingItemId = null;
+      renderUserApp();
+    });
+
+    document.getElementById('editItemInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        editingItemId = null;
+        renderUserApp();
+      }
+    });
+  }
+
   // Delete item immediately (with Undo support)
   document.querySelectorAll('[data-delete-id]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -831,6 +918,7 @@ function bindUserEvents(activeList) {
       if (!targetItem) return;
 
       if (openExpiryItemId === itemId) openExpiryItemId = null;
+      if (editingItemId === itemId) editingItemId = null;
       lastDeletedBatch = {
         listId: activeList.id,
         items: [{ ...targetItem }]
@@ -1037,7 +1125,7 @@ async function renderAdminApp() {
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             <label style="font-size:0.78rem;font-weight:600;color:#374151;">Admin Şifresi</label>
-            <input type="password" id="adminPassInput" class="admin-search" style="min-width:unset;" placeholder="Şifre (Varsayılan: tyn2026)" required autofocus />
+            <input type="password" id="adminPassInput" class="admin-search" style="min-width:unset;" placeholder="Yönetici şifresini girin" required autofocus />
           </div>
           <div id="adminLoginErr" style="color:#DC2626;font-size:0.8rem;display:none;">Hatalı yönetici şifresi.</div>
           <button type="submit" class="admin-btn primary" style="justify-content:center;padding:10px;">Giriş Yap</button>
@@ -1046,10 +1134,10 @@ async function renderAdminApp() {
       </div>
     `;
 
-    document.getElementById('adminLoginForm')?.addEventListener('submit', (e) => {
+    document.getElementById('adminLoginForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const val = document.getElementById('adminPassInput')?.value || '';
-      if (val === getAdminPassword()) {
+      if (await verifyAdminPassword(val)) {
         sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
         renderAdminApp();
       } else {
@@ -1399,10 +1487,10 @@ function bindAdminEvents() {
 
   // Change Admin Password
   document.getElementById('btnChangeAdminPass')?.addEventListener('click', () => {
-    const next = window.prompt('Yeni Admin Şifresini girin:', getAdminPassword());
+    const next = window.prompt('Yeni Admin Şifresini girin:');
     if (next && next.trim()) {
       localStorage.setItem(ADMIN_PASS_KEY, next.trim());
-      window.alert('Admin şifresi güncellendi.');
+      window.alert('Admin şifresi bu tarayıcı için güncellendi.');
     }
   });
 
@@ -1476,6 +1564,7 @@ async function switchToUserToken(token) {
   currentMode = 'user';
   currentToken = token;
   openStyleForListId = null;
+  editingItemId = null;
   safeUpdateUrlQuery(`?u=${token}`);
   const session = await loadUserSession(currentToken);
   sessionStatus = session.status;

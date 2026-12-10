@@ -385,19 +385,26 @@ html, body {
 }
 
 .add-submit-btn {
-  width: 32px;
-  height: 32px;
+  height: 34px;
+  padding: 0 14px;
   border-radius: 9px;
   border: none;
   background: var(--list-accent);
   color: var(--list-bg);
-  font-size: 1.2rem;
-  font-weight: 500;
+  font-family: var(--shell-font);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.add-submit-btn:active {
+  transform: scale(0.96);
 }
 
 .duplicate-warning {
@@ -586,22 +593,77 @@ html, body {
   color: var(--list-accent);
 }
 
+.item-edit-btn,
 .item-del-btn {
   border: none;
   background: transparent;
   color: var(--list-muted);
   font-size: 1.05rem;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 6px;
   cursor: pointer;
-  opacity: 0.45;
+  opacity: 0.52;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
 }
+.item-edit-btn:hover,
 .item-del-btn:hover {
   opacity: 1;
+  background: var(--list-hover);
+}
+
+.item-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.item-edit-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--list-accent);
+  background: var(--list-surface);
+  color: var(--list-text);
+  font-family: var(--list-font);
+  font-size: var(--list-font-scale);
+  padding: 4px 9px;
+  border-radius: 8px;
+  outline: none;
+}
+
+.item-edit-save-btn {
+  border: none;
+  background: var(--list-accent);
+  color: var(--list-bg);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.item-edit-cancel-btn {
+  border: 1px solid var(--list-border);
+  background: transparent;
+  color: var(--list-muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .empty-note {

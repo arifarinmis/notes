@@ -3,6 +3,8 @@
 
 const BASE_EN = {
   newItemPlaceholder: "Add item...",
+  addAction: "Add",
+  editAction: "Edit",
   newListTitle: "New list",
   listNamePlaceholder: "List name...",
   itemCategoryPlaceholder: "Section (optional)...",
@@ -57,6 +59,8 @@ const BUILTIN_DICTIONARIES = {
   en: BASE_EN,
   tr: {
     newItemPlaceholder: "Ürün ekle...",
+    addAction: "Ekle",
+    editAction: "Düzenle",
     newListTitle: "Yeni liste",
     listNamePlaceholder: "Liste adı...",
     itemCategoryPlaceholder: "Bölüm (isteğe bağlı)...",
@@ -105,6 +109,8 @@ const BUILTIN_DICTIONARIES = {
   },
   de: {
     newItemPlaceholder: "Artikel hinzufügen...",
+    addAction: "Hinzufügen",
+    editAction: "Bearbeiten",
     newListTitle: "Neue Liste",
     listNamePlaceholder: "Listenname...",
     itemCategoryPlaceholder: "Bereich (optional)...",
@@ -153,6 +159,8 @@ const BUILTIN_DICTIONARIES = {
   },
   fr: {
     newItemPlaceholder: "Ajouter un article...",
+    addAction: "Ajouter",
+    editAction: "Modifier",
     newListTitle: "Nouvelle liste",
     listNamePlaceholder: "Nom de la liste...",
     itemCategoryPlaceholder: "Rayon (optionnel)...",
@@ -201,6 +209,8 @@ const BUILTIN_DICTIONARIES = {
   },
   es: {
     newItemPlaceholder: "Añadir artículo...",
+    addAction: "Añadir",
+    editAction: "Editar",
     newListTitle: "Nueva lista",
     listNamePlaceholder: "Nombre de la liste...",
     itemCategoryPlaceholder: "Sección (opcional)...",
@@ -249,6 +259,8 @@ const BUILTIN_DICTIONARIES = {
   },
   ar: {
     newItemPlaceholder: "إضافة عنصر...",
+    addAction: "إضافة",
+    editAction: "تعديل",
     newListTitle: "قائمة جديدة",
     listNamePlaceholder: "اسم القائمة...",
     itemCategoryPlaceholder: "القسم (اختياري)...",
@@ -323,7 +335,7 @@ export async function initI18n(overrideLang = null) {
   }
 
   // 2. Check cached live translation in localStorage
-  const cacheKey = `tyn_i18n_cache_v4_${detectedLangCode}`;
+  const cacheKey = `tyn_i18n_cache_v6_${detectedLangCode}`;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
