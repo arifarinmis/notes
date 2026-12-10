@@ -445,11 +445,13 @@ function renderUserApp() {
               </div>
             `).join('')}
           </div>
+
+          <div class="privacy-watermark">${escapeHtml(t('privacyWatermark'))}</div>
         </section>
       ` : ''}
 
-      ${!isRunningStandalone() ? `
-        <footer class="a2hs-footer">
+      <footer class="a2hs-footer">
+        ${!isRunningStandalone() ? `
           <button type="button" class="a2hs-btn" id="btnAddToHomeScreen">
             <span class="a2hs-app-icon">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -459,8 +461,21 @@ function renderUserApp() {
             </span>
             <span>${escapeHtml(t('addToHomeScreen'))}</span>
           </button>
-        </footer>
-      ` : ''}
+        ` : ''}
+
+        <button type="button" class="a2hs-btn" id="btnShareLink">
+          <span class="a2hs-app-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+          </span>
+          <span id="shareLinkLabel">${escapeHtml(t('shareLink'))}</span>
+        </button>
+      </footer>
     </main>
 
     ${lastDeletedBatch && lastDeletedBatch.items.length > 0 ? `
@@ -1089,8 +1104,8 @@ function bindUserEvents(activeList) {
         userVault.activeCategoryFilter = 'ALL';
       }
       showNewListModal = false;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   }
 
@@ -1108,6 +1123,56 @@ function bindUserEvents(activeList) {
       }
       showAddToHomeModal = true;
       renderUserApp();
+    });
+  }
+
+  // Share Personal NFC Link button (Native Share sheet on mobile, clipboard copy fallback)
+  const btnShareLink = document.getElementById('btnShareLink');
+  if (btnShareLink) {
+    btnShareLink.addEventListener('click', async () => {
+      const shareUrl = currentToken ? getFullNfcUrl(currentToken) : window.location.href;
+      const shareTitle = activeList?.name ? `${activeList.name} — Notes` : 'Notes — ThingsYouNeed';
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: shareTitle, url: shareUrl });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      // Fallback: copy to clipboard
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+          copied = true;
+        }
+      } catch (_) {}
+
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = shareUrl;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          copied = true;
+        } catch (_) {}
+      }
+
+      const labelEl = document.getElementById('shareLinkLabel');
+      if (copied && labelEl) {
+        labelEl.textContent = `✓ ${t('linkCopied')}`;
+        setTimeout(() => {
+          const el = document.getElementById('shareLinkLabel');
+          if (el) el.textContent = t('shareLink');
+        }, 2000);
+      }
     });
   }
 

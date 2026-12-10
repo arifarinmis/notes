@@ -673,10 +673,29 @@ html, body {
   font-size: 0.88rem;
 }
 
-/* Add to Home Screen (Ana Ekrana Ekle) Bottom Bar */
+/* Subtle Faded Background Privacy Note inside the List Sheet */
+.privacy-watermark {
+  margin-top: auto;
+  padding-top: 26px;
+  text-align: center;
+  font-family: var(--shell-font);
+  font-size: 0.73rem;
+  line-height: 1.45;
+  color: var(--list-muted);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+  max-width: 340px;
+  align-self: center;
+}
+
+/* Add to Home Screen & Share Link Bottom Bar */
 .a2hs-footer {
   display: flex;
   justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-top: 4px;
 }
 

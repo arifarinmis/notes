@@ -1061,7 +1061,10 @@ const BASE_EN = {
   addToHomeIosStep1: "1. Tap the Share button at the bottom of Safari.",
   addToHomeIosStep2: "2. Select 'Add to Home Screen' from the menu.",
   addToHomeAndroidStep1: "1. Tap the ⋮ (Menu) button at the top right of your browser.",
-  addToHomeAndroidStep2: "2. Tap 'Add to Home screen' or 'Install app'."
+  addToHomeAndroidStep2: "2. Tap 'Add to Home screen' or 'Install app'.",
+  privacyWatermark: "Your notes are private. No one can see your lists unless you share the link.",
+  shareLink: "Share Link",
+  linkCopied: "Link copied"
 };
 
 const BUILTIN_DICTIONARIES = {
@@ -1114,7 +1117,10 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep1: "1. Tarayıcının altındaki Paylaş butonuna dokunun.",
     addToHomeIosStep2: "2. Açılan menüden 'Ana Ekrana Ekle' seçeneğine dokunun.",
     addToHomeAndroidStep1: "1. Tarayıcının sağ üstündeki ⋮ (Menü) butonuna dokunun.",
-    addToHomeAndroidStep2: "2. 'Ana ekrana ekle' veya 'Uygulamayı yükle' seçeneğine dokunun."
+    addToHomeAndroidStep2: "2. 'Ana ekrana ekle' veya 'Uygulamayı yükle' seçeneğine dokunun.",
+    privacyWatermark: "Notlarınız size özeldir. Linki paylaştıklarınız dışında hiç kimse listelerinizi göremez.",
+    shareLink: "Link Paylaş",
+    linkCopied: "Link kopyalandı"
   },
   de: {
     newItemPlaceholder: "Artikel hinzufügen...",
@@ -1164,7 +1170,10 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep1: "1. Tippen Sie unten in Safari auf das Teilen-Symbol.",
     addToHomeIosStep2: "2. Wählen Sie 'Zum Home-Bildschirm' aus dem Menü.",
     addToHomeAndroidStep1: "1. Tippen Sie oben rechts auf das ⋮ (Menü)-Symbol.",
-    addToHomeAndroidStep2: "2. Wählen Sie 'Zum Startbildschirm hinzufügen' oder 'App installieren'."
+    addToHomeAndroidStep2: "2. Wählen Sie 'Zum Startbildschirm hinzufügen' oder 'App installieren'.",
+    privacyWatermark: "Deine Notizen sind privat. Niemand kann deine Listen sehen, außer du teilst den Link.",
+    shareLink: "Link teilen",
+    linkCopied: "Link kopiert"
   },
   fr: {
     newItemPlaceholder: "Ajouter un article...",
@@ -1214,7 +1223,10 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep1: "1. Appuyez sur le bouton Partager en bas de Safari.",
     addToHomeIosStep2: "2. Sélectionnez 'Sur l'écran d'accueil' dans le menu.",
     addToHomeAndroidStep1: "1. Appuyez sur le bouton ⋮ (Menu) en haut à droite.",
-    addToHomeAndroidStep2: "2. Appuyez sur 'Ajouter à l'écran d'accueil' ou 'Installer l'application'."
+    addToHomeAndroidStep2: "2. Appuyez sur 'Ajouter à l'écran d'accueil' ou 'Installer l'application'.",
+    privacyWatermark: "Vos notes sont privées. Personne ne peut voir vos listes sauf si vous partagez le lien.",
+    shareLink: "Partager le lien",
+    linkCopied: "Lien copié"
   },
   es: {
     newItemPlaceholder: "Añadir artículo...",
@@ -1264,7 +1276,10 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep1: "1. Toca el botón Compartir en la parte inferior de Safari.",
     addToHomeIosStep2: "2. Selecciona 'Añadir a pantalla de inicio' en el menú.",
     addToHomeAndroidStep1: "1. Toca el botón ⋮ (Menú) arriba a la derecha.",
-    addToHomeAndroidStep2: "2. Toca 'Añadir a pantalla de inicio' o 'Instalar aplicación'."
+    addToHomeAndroidStep2: "2. Toca 'Añadir a pantalla de inicio' o 'Instalar aplicación'.",
+    privacyWatermark: "Tus notas son privadas. Nadie puede ver tus listas salvo con quienes compartas el enlace.",
+    shareLink: "Compartir enlace",
+    linkCopied: "Enlace copiado"
   },
   ar: {
     newItemPlaceholder: "إضافة عنصر...",
@@ -1314,7 +1329,10 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep1: "1. اضغط على زر المشاركة في أسفل المتصفح.",
     addToHomeIosStep2: "2. اختر 'إضافة إلى الصفحة الرئيسية' من القائمة.",
     addToHomeAndroidStep1: "1. اضغط على زر القائمة (⋮) في أعلى المتصفح.",
-    addToHomeAndroidStep2: "2. اختر 'الإضافة إلى الشاشة الرئيسية' أو 'تثبيت التطبيق'."
+    addToHomeAndroidStep2: "2. اختر 'الإضافة إلى الشاشة الرئيسية' أو 'تثبيت التطبيق'.",
+    privacyWatermark: "ملاحظاتك خاصة بك. لا يمكن لأحد رؤية قوائمك إلا من تشارك الرابط معهم.",
+    shareLink: "مشاركة الرابط",
+    linkCopied: "تم نسخ الرابط"
   }
 };
 
@@ -1342,7 +1360,7 @@ async function initI18n(overrideLang = null) {
   }
 
   // 2. Check cached live translation in localStorage
-  const cacheKey = `tyn_i18n_cache_v6_${detectedLangCode}`;
+  const cacheKey = `tyn_i18n_cache_v7_${detectedLangCode}`;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -2365,11 +2383,13 @@ function renderUserApp() {
               </div>
             `).join('')}
           </div>
+
+          <div class="privacy-watermark">${escapeHtml(t('privacyWatermark'))}</div>
         </section>
       ` : ''}
 
-      ${!isRunningStandalone() ? `
-        <footer class="a2hs-footer">
+      <footer class="a2hs-footer">
+        ${!isRunningStandalone() ? `
           <button type="button" class="a2hs-btn" id="btnAddToHomeScreen">
             <span class="a2hs-app-icon">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -2379,8 +2399,21 @@ function renderUserApp() {
             </span>
             <span>${escapeHtml(t('addToHomeScreen'))}</span>
           </button>
-        </footer>
-      ` : ''}
+        ` : ''}
+
+        <button type="button" class="a2hs-btn" id="btnShareLink">
+          <span class="a2hs-app-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+          </span>
+          <span id="shareLinkLabel">${escapeHtml(t('shareLink'))}</span>
+        </button>
+      </footer>
     </main>
 
     ${lastDeletedBatch && lastDeletedBatch.items.length > 0 ? `
@@ -3009,8 +3042,8 @@ function bindUserEvents(activeList) {
         userVault.activeCategoryFilter = 'ALL';
       }
       showNewListModal = false;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   }
 
@@ -3028,6 +3061,56 @@ function bindUserEvents(activeList) {
       }
       showAddToHomeModal = true;
       renderUserApp();
+    });
+  }
+
+  // Share Personal NFC Link button (Native Share sheet on mobile, clipboard copy fallback)
+  const btnShareLink = document.getElementById('btnShareLink');
+  if (btnShareLink) {
+    btnShareLink.addEventListener('click', async () => {
+      const shareUrl = currentToken ? getFullNfcUrl(currentToken) : window.location.href;
+      const shareTitle = activeList?.name ? `${activeList.name} — Notes` : 'Notes — ThingsYouNeed';
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: shareTitle, url: shareUrl });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      // Fallback: copy to clipboard
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+          copied = true;
+        }
+      } catch (_) {}
+
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = shareUrl;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          copied = true;
+        } catch (_) {}
+      }
+
+      const labelEl = document.getElementById('shareLinkLabel');
+      if (copied && labelEl) {
+        labelEl.textContent = `✓ ${t('linkCopied')}`;
+        setTimeout(() => {
+          const el = document.getElementById('shareLinkLabel');
+          if (el) el.textContent = t('shareLink');
+        }, 2000);
+      }
     });
   }
 
