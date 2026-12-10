@@ -2236,11 +2236,13 @@ function renderUserApp() {
           <div class="list-tabs">
             ${visibleLists.map(list => {
               const listTheme = LIST_THEMES.find(th => th.id === (list.themeId || 'paper')) || LIST_THEMES[0];
-              const tabStyle = `--tab-bg:${listTheme.bg};--tab-text:${listTheme.text};--tab-border:${listTheme.border};--tab-accent:${listTheme.accent};`;
+              const listFont = LIST_FONTS.find(f => f.id === (list.fontId || 'sans')) || LIST_FONTS[0];
+              const tabStyle = `--tab-bg:${listTheme.bg};--tab-surface:${listTheme.card};--tab-text:${listTheme.text};--tab-border:${listTheme.border};--tab-accent:${listTheme.accent};--tab-font:${listFont.family};`;
               return `
                 <button
                   class="list-tab ${list.id === activeList?.id ? 'active' : ''}"
                   data-list-id="${escapeHtml(list.id)}"
+                  ${listTheme.dark ? 'data-tab-dark="true"' : ''}
                   style="${escapeHtml(tabStyle)}"
                 >
                   <span class="tab-theme-dot"></span>

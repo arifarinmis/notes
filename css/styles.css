@@ -101,13 +101,13 @@ html, body {
 
 .list-tab {
   border: 1.5px solid var(--tab-border, var(--shell-border));
-  background: var(--tab-bg, var(--shell-card));
+  background: var(--tab-surface, var(--shell-card));
   color: var(--tab-text, var(--shell-text));
-  opacity: 0.72;
-  font-family: var(--shell-font);
-  font-size: 0.88rem;
+  opacity: 0.88;
+  font-family: var(--tab-font, var(--shell-font));
+  font-size: 0.9rem;
   font-weight: 500;
-  padding: 7px 13px;
+  padding: 7px 14px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
@@ -122,23 +122,32 @@ html, body {
   height: 8px;
   border-radius: 50%;
   background: var(--tab-accent, var(--shell-text));
-  opacity: 0.45;
   flex-shrink: 0;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: background 0.16s ease, transform 0.16s ease;
 }
 
 .list-tab.active {
   opacity: 1;
-  background: var(--tab-bg, var(--shell-card));
-  color: var(--tab-text, var(--shell-text));
+  background: var(--tab-accent, #1C1B18);
+  color: #FFFFFF;
   border-color: var(--tab-accent, #1C1B18);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
   font-weight: 700;
 }
 
 .list-tab.active .tab-theme-dot {
-  opacity: 1;
+  background: var(--tab-bg, #FFFFFF);
   transform: scale(1.1);
+}
+
+.list-tab.active[data-tab-dark="true"] {
+  background: var(--tab-bg, #181A20);
+  color: var(--tab-text, #F3F4F6);
+  border-color: #181A20;
+}
+
+.list-tab.active[data-tab-dark="true"] .tab-theme-dot {
+  background: var(--tab-accent, #E5E7EB);
 }
 
 .list-tab-add {
