@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tyn-note-v5';
+const CACHE_NAME = 'tyn-note-v6';
 const ASSETS = [
   './',
   './index.html',

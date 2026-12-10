@@ -1588,9 +1588,9 @@ function getAllAccountsMetadataLocal() {
   return initial;
 }
 
-function saveAccountsMetadataLocal(accounts) {
+function saveAccountsMetadataLocal(accounts, silent = false) {
   localStorage.setItem(META_STORAGE_KEY, JSON.stringify(accounts));
-  if (syncChannel) syncChannel.postMessage({ type: 'meta_updated' });
+  if (!silent && syncChannel) syncChannel.postMessage({ type: 'meta_updated' });
 }
 async function getAllAccountsForAdmin() {
   const local = getAllAccountsMetadataLocal();
@@ -1613,7 +1613,7 @@ async function getAllAccountsForAdmin() {
             resetVersion: r.reset_version ?? r.resetVersion ?? item.resetVersion
           };
         });
-        saveAccountsMetadataLocal(merged);
+        saveAccountsMetadataLocal(merged, true);
         return merged;
       }
     } else {
@@ -1634,7 +1634,7 @@ async function getAllAccountsForAdmin() {
             resetVersion: r.reset_version ?? item.resetVersion
           };
         });
-        saveAccountsMetadataLocal(merged);
+        saveAccountsMetadataLocal(merged, true);
         return merged;
       }
     }
@@ -1649,13 +1649,13 @@ function findAccountByToken(token) {
 }
 
 // Admin Actions (Never touches or reads user list contents!)
-async function updateAccountAdminFields(slot, updates) {
+async function updateAccountAdminFields(slot, updates, { silent = false } = {}) {
   const accounts = getAllAccountsMetadataLocal();
   const idx = accounts.findIndex(a => a.slot === Number(slot));
   if (idx === -1) return null;
 
   accounts[idx] = { ...accounts[idx], ...updates };
-  saveAccountsMetadataLocal(accounts);
+  saveAccountsMetadataLocal(accounts, silent);
 
   const acc = accounts[idx];
   const payload = {
@@ -1792,7 +1792,7 @@ function getTotalItemCount(vault) {
 }
 
 // Load User's Encrypted Vault by NFC Token
-async function loadUserSession(token) {
+async function loadUserSession(token, { fromSync = false } = {}) {
   const account = findAccountByToken(token);
   if (!account) {
     return { status: 'invalid', account: null, vault: null };
@@ -1846,19 +1846,32 @@ async function loadUserSession(token) {
     }
   }
 
+  let needsSilentPersist = false;
   if (!vault || !Array.isArray(vault.lists) || vault.lists.length === 0) {
     vault = createDefaultUserVault();
+    needsSilentPersist = true;
   }
 
   // Run 3-day auto-delete cleanup on load
-  const { vault: cleanedVault } = purgeExpiredCheckedItems(vault);
+  const { vault: cleanedVault, removedCount } = purgeExpiredCheckedItems(vault);
+  if (removedCount > 0) needsSilentPersist = true;
 
-  // Save & update metadata stats (lastAccessedAt, itemCount, listCount) without exposing content
-  await saveUserVault(account.token, cleanedVault);
+  // IMPORTANT: Never broadcast or write back when triggered from cross-tab sync (prevents infinite ping-pong loops!)
+  if (!fromSync) {
+    if (needsSilentPersist) {
+      saveUserVault(account.token, cleanedVault, { silent: true }).catch(() => {});
+    } else {
+      updateAccountAdminFields(account.slot, {
+        lastAccessedAt: new Date().toISOString(),
+        itemCount: getTotalItemCount(cleanedVault),
+        listCount: cleanedVault.lists.length
+      }, { silent: true }).catch(() => {});
+    }
+  }
 
   return { status: 'active', account: findAccountByToken(account.token), vault: cleanedVault };
 }
-async function saveUserVault(token, vault) {
+async function saveUserVault(token, vault, { silent = false } = {}) {
   const account = findAccountByToken(token);
   if (!account) return;
 
@@ -1872,12 +1885,12 @@ async function saveUserVault(token, vault) {
   const totalLists = Array.isArray(vault.lists) ? vault.lists.length : 0;
   const nowIso = new Date().toISOString();
 
-  // Update only anonymous aggregate counts + timestamp in admin metadata
+  // Update only anonymous aggregate counts + timestamp in admin metadata (silent to avoid double-broadcast)
   await updateAccountAdminFields(account.slot, {
     lastAccessedAt: nowIso,
     itemCount: totalItems,
     listCount: totalLists
-  });
+  }, { silent: true });
 
   // Push encrypted vault to Cloud if enabled
   const vaultPayload = {
@@ -1900,16 +1913,21 @@ async function saveUserVault(token, vault) {
     });
   }
 
-  if (syncChannel) {
+  if (!silent && syncChannel) {
     syncChannel.postMessage({ type: 'vault_updated', token: account.token });
   }
 }
 function onSyncMessage(callback) {
   if (syncChannel) {
-    syncChannel.onmessage = (ev) => callback(ev.data);
+    syncChannel.onmessage = (ev) => callback(ev.data || {});
   }
-  window.addEventListener('storage', () => {
-    callback({ type: 'storage_event' });
+  window.addEventListener('storage', (ev) => {
+    if (!ev.key) return;
+    if (ev.key.startsWith(VAULT_PREFIX)) {
+      callback({ type: 'vault_updated' });
+    } else if (ev.key === META_STORAGE_KEY) {
+      callback({ type: 'meta_updated' });
+    }
   });
 }
 function getFullNfcUrl(token) {
@@ -1941,7 +1959,32 @@ let showAddToHomeModal = false;
 let deferredInstallPrompt = null;
 let newListDraftThemeId = 'paper';
 let newListDraftFontId = 'sans';
+let globalListenersAttached = false;
 const SAVED_TOKEN_KEY = 'tyn_last_user_token_v1';
+
+function isUserTyping() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = (el.tagName || '').toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA';
+}
+
+function persistVaultInBackground() {
+  if (!currentToken || !userVault) return;
+  saveUserVault(currentToken, userVault).catch(() => {});
+}
+
+function clearDuplicateWarningDom() {
+  duplicateWarningText = '';
+  duplicateHighlightItemId = null;
+  document.querySelectorAll('.duplicate-warning').forEach(el => el.remove());
+  document.querySelectorAll('.check-row.duplicate-flash').forEach(el => el.classList.remove('duplicate-flash'));
+}
+
+function clearUndoToastDom() {
+  lastDeletedBatch = null;
+  document.querySelectorAll('.undo-toast').forEach(el => el.remove());
+}
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -2564,13 +2607,13 @@ function renderNewListModal(listCategories) {
 function bindUserEvents(activeList) {
   // Switch active list (Each list renders with its own independent themeId & fontId)
   document.querySelectorAll('[data-list-id]').forEach(btn => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('data-list-id');
       userVault.activeListId = targetId;
       openStyleForListId = null;
       editingItemId = null;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   });
 
@@ -2595,25 +2638,29 @@ function bindUserEvents(activeList) {
     });
   }
 
-  // Edit active list name
+  // Edit active list name (In-place DOM update so tapping from title to Add input never drops keyboard)
   const listTitleInput = document.getElementById('listTitleInput');
   if (listTitleInput && activeList) {
-    listTitleInput.addEventListener('change', async () => {
+    listTitleInput.addEventListener('change', () => {
       const val = listTitleInput.value.trim();
       if (val) {
         activeList.name = val;
-        await saveUserVault(currentToken, userVault);
-        renderUserApp();
+        const activeTab = document.querySelector(`.list-tab[data-list-id="${CSS.escape(activeList.id)}"] span:last-child`);
+        if (activeTab) activeTab.textContent = val;
+        persistVaultInBackground();
+      } else {
+        listTitleInput.value = activeList.name;
       }
     });
   }
 
-  // Select section pill for new item
+  // Select section pill for new item (In-place class toggle — zero DOM rebuild, keyboard stays open!)
   document.querySelectorAll('[data-sec]').forEach(btn => {
     btn.addEventListener('click', () => {
       selectedItemSection = btn.getAttribute('data-sec');
-      renderUserApp();
-      document.getElementById('newItemInput')?.focus();
+      document.querySelectorAll('[data-sec]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-sec') === selectedItemSection);
+      });
     });
   });
 
@@ -2625,15 +2672,14 @@ function bindUserEvents(activeList) {
       if (custom && custom.trim()) {
         selectedItemSection = custom.trim();
         renderUserApp();
-        document.getElementById('newItemInput')?.focus();
       }
     });
   }
 
-  // Add item form submission
+  // Add item form submission (Synchronous optimistic render + background save — zero keyboard bounce!)
   const addItemForm = document.getElementById('addItemForm');
   if (addItemForm && activeList) {
-    addItemForm.addEventListener('submit', async (e) => {
+    addItemForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = document.getElementById('newItemInput');
       const text = (input?.value || '').trim();
@@ -2656,11 +2702,7 @@ function bindUserEvents(activeList) {
           restoredInput.focus();
           restoredInput.select();
         }
-        duplicateTimer = setTimeout(() => {
-          duplicateWarningText = '';
-          duplicateHighlightItemId = null;
-          renderUserApp();
-        }, 2500);
+        duplicateTimer = setTimeout(clearDuplicateWarningDom, 2500);
         return;
       }
 
@@ -2681,15 +2723,15 @@ function bindUserEvents(activeList) {
         createdAt: Date.now()
       });
 
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
       document.getElementById('newItemInput')?.focus();
+      persistVaultInBackground();
     });
   }
 
   // Toggle item check/uncheck (starts or clears the 3-day auto-delete timer)
   document.querySelectorAll('[data-toggle-id]').forEach(el => {
-    el.addEventListener('click', async () => {
+    el.addEventListener('click', () => {
       if (!activeList) return;
       const itemId = el.getAttribute('data-toggle-id');
       const item = activeList.items.find(i => i.id === itemId);
@@ -2706,11 +2748,7 @@ function bindUserEvents(activeList) {
           duplicateHighlightItemId = duplicateActive.id;
           if (duplicateTimer) clearTimeout(duplicateTimer);
           renderUserApp();
-          duplicateTimer = setTimeout(() => {
-            duplicateWarningText = '';
-            duplicateHighlightItemId = null;
-            renderUserApp();
-          }, 2500);
+          duplicateTimer = setTimeout(clearDuplicateWarningDom, 2500);
           return;
         }
       }
@@ -2721,8 +2759,8 @@ function bindUserEvents(activeList) {
         openExpiryItemId = null;
       }
 
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   });
 
@@ -2751,7 +2789,7 @@ function bindUserEvents(activeList) {
   // Handle inline edit save / cancel
   const editItemForm = document.getElementById('editItemForm');
   if (editItemForm && activeList) {
-    editItemForm.addEventListener('submit', async (e) => {
+    editItemForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const itemId = editItemForm.getAttribute('data-editing-id');
       const input = document.getElementById('editItemInput');
@@ -2781,11 +2819,7 @@ function bindUserEvents(activeList) {
             restoredInput.focus();
             restoredInput.select();
           }
-          duplicateTimer = setTimeout(() => {
-            duplicateWarningText = '';
-            duplicateHighlightItemId = null;
-            renderUserApp();
-          }, 2500);
+          duplicateTimer = setTimeout(clearDuplicateWarningDom, 2500);
           return;
         }
       }
@@ -2794,8 +2828,8 @@ function bindUserEvents(activeList) {
       editingItemId = null;
       duplicateWarningText = '';
       duplicateHighlightItemId = null;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
 
     document.getElementById('btnCancelEditItem')?.addEventListener('click', () => {
@@ -2811,9 +2845,9 @@ function bindUserEvents(activeList) {
     });
   }
 
-  // Delete item immediately (with Undo support)
+  // Delete item immediately (with Undo support — timer clears toast in-place without destroying DOM!)
   document.querySelectorAll('[data-delete-id]').forEach(btn => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       if (!activeList) return;
       const itemId = btn.getAttribute('data-delete-id');
       const targetItem = activeList.items.find(i => i.id === itemId);
@@ -2826,21 +2860,18 @@ function bindUserEvents(activeList) {
         items: [{ ...targetItem }]
       };
       if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
-      undoDeleteTimer = setTimeout(() => {
-        lastDeletedBatch = null;
-        renderUserApp();
-      }, 7000);
+      undoDeleteTimer = setTimeout(clearUndoToastDom, 7000);
 
       activeList.items = activeList.items.filter(i => i.id !== itemId);
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   });
 
   // Undo Delete button
   const btnUndoDelete = document.getElementById('btnUndoDelete');
   if (btnUndoDelete) {
-    btnUndoDelete.addEventListener('click', async () => {
+    btnUndoDelete.addEventListener('click', () => {
       if (!lastDeletedBatch || !Array.isArray(lastDeletedBatch.items)) return;
       const targetList = userVault.lists.find(l => l.id === lastDeletedBatch.listId) || activeList;
       if (targetList) {
@@ -2856,8 +2887,8 @@ function bindUserEvents(activeList) {
       }
       if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
       lastDeletedBatch = null;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   }
 
@@ -2869,39 +2900,39 @@ function bindUserEvents(activeList) {
     });
 
     document.querySelectorAll('[data-theme-id]').forEach(btn => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         activeList.themeId = btn.getAttribute('data-theme-id');
-        await saveUserVault(currentToken, userVault);
         renderUserApp();
+        persistVaultInBackground();
       });
     });
 
     document.querySelectorAll('[data-font-id]').forEach(btn => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         activeList.fontId = btn.getAttribute('data-font-id');
-        await saveUserVault(currentToken, userVault);
         renderUserApp();
+        persistVaultInBackground();
       });
     });
 
     document.querySelectorAll('[data-change-list-cat]').forEach(btn => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         activeList.category = btn.getAttribute('data-change-list-cat');
-        await saveUserVault(currentToken, userVault);
         renderUserApp();
+        persistVaultInBackground();
       });
     });
 
-    document.getElementById('btnDeleteCurrentList')?.addEventListener('click', async () => {
+    document.getElementById('btnDeleteCurrentList')?.addEventListener('click', () => {
       if (userVault.lists.length <= 1) return;
       userVault.lists = userVault.lists.filter(l => l.id !== activeList.id);
       userVault.activeListId = userVault.lists[0].id;
       openStyleForListId = null;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
 
-    document.getElementById('btnClearChecked')?.addEventListener('click', async () => {
+    document.getElementById('btnClearChecked')?.addEventListener('click', () => {
       const checkedItems = activeList.items.filter(i => i.checked).map(i => ({ ...i }));
       if (checkedItems.length > 0) {
         lastDeletedBatch = {
@@ -2909,15 +2940,12 @@ function bindUserEvents(activeList) {
           items: checkedItems
         };
         if (undoDeleteTimer) clearTimeout(undoDeleteTimer);
-        undoDeleteTimer = setTimeout(() => {
-          lastDeletedBatch = null;
-          renderUserApp();
-        }, 7000);
+        undoDeleteTimer = setTimeout(clearUndoToastDom, 7000);
       }
       activeList.items = activeList.items.filter(i => !i.checked);
       openStyleForListId = null;
-      await saveUserVault(currentToken, userVault);
       renderUserApp();
+      persistVaultInBackground();
     });
   }
 
@@ -3490,28 +3518,40 @@ async function boot() {
     renderUserApp();
   }
 
-  // Real-time cross-tab / cloud sync listener
-  onSyncMessage(async () => {
-    if (currentMode === 'admin') {
-      await renderAdminApp();
-    } else if (currentMode === 'user' && currentToken) {
-      const session = await loadUserSession(currentToken);
-      sessionStatus = session.status;
-      userVault = session.vault;
-      renderUserApp();
-    }
-  });
+  // Attach global listeners ONCE (prevents duplicate listeners on popstate)
+  if (!globalListenersAttached) {
+    globalListenersAttached = true;
 
-  // Background watcher: every 60 seconds, purge any checked item older than 3 days (72h)
-  setInterval(async () => {
-    if (currentMode === 'user' && userVault && currentToken) {
-      const { removedCount } = purgeExpiredCheckedItems(userVault);
-      if (removedCount > 0) {
-        await saveUserVault(currentToken, userVault);
-        renderUserApp();
+    // Real-time cross-tab / cloud sync listener (never loops & never interrupts active typing!)
+    onSyncMessage(async (msg) => {
+      if (currentMode === 'admin') {
+        if (!isUserTyping()) {
+          await renderAdminApp();
+        }
+      } else if (currentMode === 'user' && currentToken) {
+        if (msg && msg.token && msg.token !== currentToken) return;
+        const session = await loadUserSession(currentToken, { fromSync: true });
+        sessionStatus = session.status;
+        userVault = session.vault;
+        if (!isUserTyping()) {
+          renderUserApp();
+        }
       }
-    }
-  }, 60 * 1000);
+    });
+
+    // Background watcher: every 60 seconds, purge any checked item older than 3 days (72h)
+    setInterval(async () => {
+      if (currentMode === 'user' && userVault && currentToken) {
+        const { removedCount } = purgeExpiredCheckedItems(userVault);
+        if (removedCount > 0) {
+          saveUserVault(currentToken, userVault, { silent: true }).catch(() => {});
+          if (!isUserTyping()) {
+            renderUserApp();
+          }
+        }
+      }
+    }, 60 * 1000);
+  }
 }
 
 window.addEventListener('popstate', () => {

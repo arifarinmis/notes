@@ -32,7 +32,7 @@ html, body {
 .note-shell {
   max-width: 560px;
   margin: 0 auto;
-  min-height: 100dvh;
+  min-height: 100svh;
   padding: 18px 16px 90px;
   display: flex;
   flex-direction: column;
@@ -374,7 +374,7 @@ html, body {
   background: transparent;
   color: var(--list-text);
   font-family: var(--list-font);
-  font-size: var(--list-font-scale);
+  font-size: max(16px, var(--list-font-scale));
   width: 100%;
   outline: none;
   padding: 5px 0;
@@ -631,7 +631,7 @@ html, body {
   background: var(--list-surface);
   color: var(--list-text);
   font-family: var(--list-font);
-  font-size: var(--list-font-scale);
+  font-size: max(16px, var(--list-font-scale));
   padding: 4px 9px;
   border-radius: 8px;
   outline: none;

@@ -200,9 +200,9 @@ export function getAllAccountsMetadataLocal() {
   return initial;
 }
 
-function saveAccountsMetadataLocal(accounts) {
+function saveAccountsMetadataLocal(accounts, silent = false) {
   localStorage.setItem(META_STORAGE_KEY, JSON.stringify(accounts));
-  if (syncChannel) syncChannel.postMessage({ type: 'meta_updated' });
+  if (!silent && syncChannel) syncChannel.postMessage({ type: 'meta_updated' });
 }
 
 export async function getAllAccountsForAdmin() {
@@ -226,7 +226,7 @@ export async function getAllAccountsForAdmin() {
             resetVersion: r.reset_version ?? r.resetVersion ?? item.resetVersion
           };
         });
-        saveAccountsMetadataLocal(merged);
+        saveAccountsMetadataLocal(merged, true);
         return merged;
       }
     } else {
@@ -247,7 +247,7 @@ export async function getAllAccountsForAdmin() {
             resetVersion: r.reset_version ?? item.resetVersion
           };
         });
-        saveAccountsMetadataLocal(merged);
+        saveAccountsMetadataLocal(merged, true);
         return merged;
       }
     }
@@ -263,13 +263,13 @@ export function findAccountByToken(token) {
 }
 
 // Admin Actions (Never touches or reads user list contents!)
-export async function updateAccountAdminFields(slot, updates) {
+export async function updateAccountAdminFields(slot, updates, { silent = false } = {}) {
   const accounts = getAllAccountsMetadataLocal();
   const idx = accounts.findIndex(a => a.slot === Number(slot));
   if (idx === -1) return null;
 
   accounts[idx] = { ...accounts[idx], ...updates };
-  saveAccountsMetadataLocal(accounts);
+  saveAccountsMetadataLocal(accounts, silent);
 
   const acc = accounts[idx];
   const payload = {
@@ -408,7 +408,7 @@ export function getTotalItemCount(vault) {
 }
 
 // Load User's Encrypted Vault by NFC Token
-export async function loadUserSession(token) {
+export async function loadUserSession(token, { fromSync = false } = {}) {
   const account = findAccountByToken(token);
   if (!account) {
     return { status: 'invalid', account: null, vault: null };
@@ -462,20 +462,33 @@ export async function loadUserSession(token) {
     }
   }
 
+  let needsSilentPersist = false;
   if (!vault || !Array.isArray(vault.lists) || vault.lists.length === 0) {
     vault = createDefaultUserVault();
+    needsSilentPersist = true;
   }
 
   // Run 3-day auto-delete cleanup on load
-  const { vault: cleanedVault } = purgeExpiredCheckedItems(vault);
+  const { vault: cleanedVault, removedCount } = purgeExpiredCheckedItems(vault);
+  if (removedCount > 0) needsSilentPersist = true;
 
-  // Save & update metadata stats (lastAccessedAt, itemCount, listCount) without exposing content
-  await saveUserVault(account.token, cleanedVault);
+  // IMPORTANT: Never broadcast or write back when triggered from cross-tab sync (prevents infinite ping-pong loops!)
+  if (!fromSync) {
+    if (needsSilentPersist) {
+      saveUserVault(account.token, cleanedVault, { silent: true }).catch(() => {});
+    } else {
+      updateAccountAdminFields(account.slot, {
+        lastAccessedAt: new Date().toISOString(),
+        itemCount: getTotalItemCount(cleanedVault),
+        listCount: cleanedVault.lists.length
+      }, { silent: true }).catch(() => {});
+    }
+  }
 
   return { status: 'active', account: findAccountByToken(account.token), vault: cleanedVault };
 }
 
-export async function saveUserVault(token, vault) {
+export async function saveUserVault(token, vault, { silent = false } = {}) {
   const account = findAccountByToken(token);
   if (!account) return;
 
@@ -489,12 +502,12 @@ export async function saveUserVault(token, vault) {
   const totalLists = Array.isArray(vault.lists) ? vault.lists.length : 0;
   const nowIso = new Date().toISOString();
 
-  // Update only anonymous aggregate counts + timestamp in admin metadata
+  // Update only anonymous aggregate counts + timestamp in admin metadata (silent to avoid double-broadcast)
   await updateAccountAdminFields(account.slot, {
     lastAccessedAt: nowIso,
     itemCount: totalItems,
     listCount: totalLists
-  });
+  }, { silent: true });
 
   // Push encrypted vault to Cloud if enabled
   const vaultPayload = {
@@ -517,17 +530,22 @@ export async function saveUserVault(token, vault) {
     });
   }
 
-  if (syncChannel) {
+  if (!silent && syncChannel) {
     syncChannel.postMessage({ type: 'vault_updated', token: account.token });
   }
 }
 
 export function onSyncMessage(callback) {
   if (syncChannel) {
-    syncChannel.onmessage = (ev) => callback(ev.data);
+    syncChannel.onmessage = (ev) => callback(ev.data || {});
   }
-  window.addEventListener('storage', () => {
-    callback({ type: 'storage_event' });
+  window.addEventListener('storage', (ev) => {
+    if (!ev.key) return;
+    if (ev.key.startsWith(VAULT_PREFIX)) {
+      callback({ type: 'vault_updated' });
+    } else if (ev.key === META_STORAGE_KEY) {
+      callback({ type: 'meta_updated' });
+    }
   });
 }
 
