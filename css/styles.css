@@ -100,10 +100,10 @@ html, body {
 }
 
 .list-tab {
-  border: 1px solid var(--shell-border);
-  background: var(--shell-card);
-  color: var(--shell-text);
-  opacity: 0.78;
+  border: 1.5px solid var(--tab-border, var(--shell-border));
+  background: var(--tab-bg, var(--shell-card));
+  color: var(--tab-text, var(--shell-text));
+  opacity: 0.72;
   font-family: var(--shell-font);
   font-size: 0.88rem;
   font-weight: 500;
@@ -118,23 +118,27 @@ html, body {
 }
 
 .tab-theme-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.18);
+  background: var(--tab-accent, var(--shell-text));
+  opacity: 0.45;
   flex-shrink: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .list-tab.active {
   opacity: 1;
-  background: #1C1B18;
-  color: #FFFFFF;
-  border-color: #1C1B18;
-  font-weight: 600;
+  background: var(--tab-bg, var(--shell-card));
+  color: var(--tab-text, var(--shell-text));
+  border-color: var(--tab-accent, #1C1B18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
 }
 
 .list-tab.active .tab-theme-dot {
-  border-color: rgba(255, 255, 255, 0.6);
+  opacity: 1;
+  transform: scale(1.1);
 }
 
 .list-tab-add {

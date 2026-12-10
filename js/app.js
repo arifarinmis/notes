@@ -298,9 +298,14 @@ function renderUserApp() {
           <div class="list-tabs">
             ${visibleLists.map(list => {
               const listTheme = LIST_THEMES.find(th => th.id === (list.themeId || 'paper')) || LIST_THEMES[0];
+              const tabStyle = `--tab-bg:${listTheme.bg};--tab-text:${listTheme.text};--tab-border:${listTheme.border};--tab-accent:${listTheme.accent};`;
               return `
-                <button class="list-tab ${list.id === activeList?.id ? 'active' : ''}" data-list-id="${escapeHtml(list.id)}">
-                  <span class="tab-theme-dot" style="background:${listTheme.bg};"></span>
+                <button
+                  class="list-tab ${list.id === activeList?.id ? 'active' : ''}"
+                  data-list-id="${escapeHtml(list.id)}"
+                  style="${escapeHtml(tabStyle)}"
+                >
+                  <span class="tab-theme-dot"></span>
                   <span>${escapeHtml(list.name)}</span>
                 </button>
               `;
