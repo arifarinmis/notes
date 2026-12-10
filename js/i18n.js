@@ -53,9 +53,9 @@ const BASE_EN = {
   addToHomeIosStep2: "2. Select 'Add to Home Screen' from the menu.",
   addToHomeAndroidStep1: "1. Tap the ⋮ (Menu) button at the top right of your browser.",
   addToHomeAndroidStep2: "2. Tap 'Add to Home screen' or 'Install app'.",
-  privacyWatermark: "Your notes are private. No one can see your lists unless you share the link.",
-  shareLink: "Share Link",
-  linkCopied: "Link copied"
+  privacyWatermark: "Your notes are private. No one can see your lists unless you share the list.",
+  shareLink: "Share List",
+  linkCopied: "List link copied"
 };
 
 const BUILTIN_DICTIONARIES = {
@@ -109,9 +109,9 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep2: "2. Açılan menüden 'Ana Ekrana Ekle' seçeneğine dokunun.",
     addToHomeAndroidStep1: "1. Tarayıcının sağ üstündeki ⋮ (Menü) butonuna dokunun.",
     addToHomeAndroidStep2: "2. 'Ana ekrana ekle' veya 'Uygulamayı yükle' seçeneğine dokunun.",
-    privacyWatermark: "Notlarınız size özeldir. Linki paylaştıklarınız dışında hiç kimse listelerinizi göremez.",
-    shareLink: "Link Paylaş",
-    linkCopied: "Link kopyalandı"
+    privacyWatermark: "Notlarınız size özeldir. Listeyi paylaştıklarınız dışında hiç kimse listelerinizi göremez.",
+    shareLink: "Listeyi Paylaş",
+    linkCopied: "Liste bağlantısı kopyalandı"
   },
   de: {
     newItemPlaceholder: "Artikel hinzufügen...",
@@ -162,9 +162,9 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep2: "2. Wählen Sie 'Zum Home-Bildschirm' aus dem Menü.",
     addToHomeAndroidStep1: "1. Tippen Sie oben rechts auf das ⋮ (Menü)-Symbol.",
     addToHomeAndroidStep2: "2. Wählen Sie 'Zum Startbildschirm hinzufügen' oder 'App installieren'.",
-    privacyWatermark: "Deine Notizen sind privat. Niemand kann deine Listen sehen, außer du teilst den Link.",
-    shareLink: "Link teilen",
-    linkCopied: "Link kopiert"
+    privacyWatermark: "Deine Notizen sind privat. Niemand kann deine Listen sehen, außer du teilst die Liste.",
+    shareLink: "Liste teilen",
+    linkCopied: "Liste kopiert"
   },
   fr: {
     newItemPlaceholder: "Ajouter un article...",
@@ -215,9 +215,9 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep2: "2. Sélectionnez 'Sur l'écran d'accueil' dans le menu.",
     addToHomeAndroidStep1: "1. Appuyez sur le bouton ⋮ (Menu) en haut à droite.",
     addToHomeAndroidStep2: "2. Appuyez sur 'Ajouter à l'écran d'accueil' ou 'Installer l'application'.",
-    privacyWatermark: "Vos notes sont privées. Personne ne peut voir vos listes sauf si vous partagez le lien.",
-    shareLink: "Partager le lien",
-    linkCopied: "Lien copié"
+    privacyWatermark: "Vos notes sont privées. Personne ne peut voir vos listes sauf si vous partagez la liste.",
+    shareLink: "Partager la liste",
+    linkCopied: "Liste copiée"
   },
   es: {
     newItemPlaceholder: "Añadir artículo...",
@@ -268,9 +268,9 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep2: "2. Selecciona 'Añadir a pantalla de inicio' en el menú.",
     addToHomeAndroidStep1: "1. Toca el botón ⋮ (Menú) arriba a la derecha.",
     addToHomeAndroidStep2: "2. Toca 'Añadir a pantalla de inicio' o 'Instalar aplicación'.",
-    privacyWatermark: "Tus notas son privadas. Nadie puede ver tus listas salvo con quienes compartas el enlace.",
-    shareLink: "Compartir enlace",
-    linkCopied: "Enlace copiado"
+    privacyWatermark: "Tus notas son privadas. Nadie puede ver tus listas salvo con quienes compartas la lista.",
+    shareLink: "Compartir lista",
+    linkCopied: "Lista copiada"
   },
   ar: {
     newItemPlaceholder: "إضافة عنصر...",
@@ -321,9 +321,9 @@ const BUILTIN_DICTIONARIES = {
     addToHomeIosStep2: "2. اختر 'إضافة إلى الصفحة الرئيسية' من القائمة.",
     addToHomeAndroidStep1: "1. اضغط على زر القائمة (⋮) في أعلى المتصفح.",
     addToHomeAndroidStep2: "2. اختر 'الإضافة إلى الشاشة الرئيسية' أو 'تثبيت التطبيق'.",
-    privacyWatermark: "ملاحظاتك خاصة بك. لا يمكن لأحد رؤية قوائمك إلا من تشارك الرابط معهم.",
-    shareLink: "مشاركة الرابط",
-    linkCopied: "تم نسخ الرابط"
+    privacyWatermark: "ملاحظاتك خاصة بك. لا يمكن لأحد رؤية قوائمك إلا من تشارك القائمة معهم.",
+    shareLink: "مشاركة القائمة",
+    linkCopied: "تم نسخ القائمة"
   }
 };
 
@@ -353,7 +353,7 @@ export async function initI18n(overrideLang = null) {
   }
 
   // 2. Check cached live translation in localStorage
-  const cacheKey = `tyn_i18n_cache_v7_${detectedLangCode}`;
+  const cacheKey = `tyn_i18n_cache_v8_${detectedLangCode}`;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
