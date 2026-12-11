@@ -2206,26 +2206,9 @@ function renderUserApp() {
   const listCategories = getDefaultListCategories();
   const visibleLists = userVault.lists;
 
-  const itemSections = getDefaultItemSections(activeList);
-  if (!selectedItemSection) {
-    selectedItemSection = t('secGeneral');
-  }
-
-  // Group items by their section/category inside the active list
+  // Sort items cleanly: unchecked first, checked below
   const items = activeList?.items || [];
-  const grouped = new Map();
-  items.forEach(item => {
-    const sec = item.section || t('secGeneral');
-    if (!grouped.has(sec)) grouped.set(sec, []);
-    grouped.get(sec).push(item);
-  });
-
-  // Sort inside each group: unchecked first, checked below
-  grouped.forEach((arr) => {
-    arr.sort((a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)));
-  });
-
-  const showGroupHeaders = grouped.size > 1 || (grouped.size === 1 && !grouped.has(t('secGeneral')));
+  const sortedItems = [...items].sort((a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)));
   const isStylePanelOpenForThisList = Boolean(activeList && openStyleForListId === activeList.id);
 
   appRoot.innerHTML = `
@@ -2313,26 +2296,15 @@ function renderUserApp() {
                 <span>⚠️ ${escapeHtml(duplicateWarningText)}</span>
               </div>
             ` : ''}
-
-            <!-- In-List Section / Category Pills -->
-            <div class="section-pills">
-              ${itemSections.map(sec => `
-                <button type="button" class="sec-pill ${selectedItemSection === sec ? 'active' : ''}" data-sec="${escapeHtml(sec)}">
-                  ${escapeHtml(sec)}
-                </button>
-              `).join('')}
-              <button type="button" class="sec-pill" id="btnAddCustomSection">+</button>
-            </div>
           </form>
 
           <!-- Checklist Items -->
           <div class="items-container">
-            ${items.length === 0 ? `
+            ${sortedItems.length === 0 ? `
               <div class="empty-note">${escapeHtml(t('emptyNoteHint'))}</div>
-            ` : Array.from(grouped.entries()).map(([secName, secItems]) => `
+            ` : `
               <div class="item-group">
-                ${showGroupHeaders ? `<div class="group-title">${escapeHtml(secName)}</div>` : ''}
-                ${secItems.map(item => `
+                ${sortedItems.map(item => `
                   <div class="check-row ${item.checked ? 'checked' : ''} ${duplicateHighlightItemId === item.id ? 'duplicate-flash' : ''}" data-item-id="${escapeHtml(item.id)}">
                     <button type="button" class="check-box" data-toggle-id="${escapeHtml(item.id)}">
                       <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -2388,7 +2360,7 @@ function renderUserApp() {
                   ` : ''}
                 `).join('')}
               </div>
-            `).join('')}
+            `}
           </div>
 
           <div class="privacy-watermark">${escapeHtml(t('privacyWatermark'))}</div>
@@ -2690,28 +2662,6 @@ function bindUserEvents(activeList) {
         persistVaultInBackground();
       } else {
         listTitleInput.value = activeList.name;
-      }
-    });
-  }
-
-  // Select section pill for new item (In-place class toggle — zero DOM rebuild, keyboard stays open!)
-  document.querySelectorAll('[data-sec]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      selectedItemSection = btn.getAttribute('data-sec');
-      document.querySelectorAll('[data-sec]').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-sec') === selectedItemSection);
-      });
-    });
-  });
-
-  // Custom section button
-  const btnAddCustomSection = document.getElementById('btnAddCustomSection');
-  if (btnAddCustomSection) {
-    btnAddCustomSection.addEventListener('click', () => {
-      const custom = window.prompt(t('customSectionPrompt'));
-      if (custom && custom.trim()) {
-        selectedItemSection = custom.trim();
-        renderUserApp();
       }
     });
   }

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'tyn-note-v10';
+const CACHE_NAME = 'tyn-note-v11';
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=10',
-  './js/bundle.js?v=10',
+  './css/styles.css?v=11',
+  './js/bundle.js?v=11',
   './manifest.json',
   './icon.svg',
   './icon-512.png',
